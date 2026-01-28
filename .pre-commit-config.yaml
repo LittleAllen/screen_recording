@@ -1,0 +1,100 @@
+# pre-commit 設定檔
+# 安裝: pip install pre-commit && pre-commit install
+
+repos:
+  # 基本檢查
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: check-merge-conflict
+
+  # Python 程式碼格式化與檢查
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.1.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  # 繁體中文註解檢查（自定義 hook）
+  - repo: local
+    hooks:
+      - id: check-zh-tw-comments
+        name: 檢查 Python 檔案的繁體中文註解
+        entry: python -c "
+import sys
+import re
+import os
+
+# 常見簡體中文字元（僅作為提醒，非強制）
+SIMPLIFIED_CHARS = set('的这个是不了在人有我他为着说对出就是到过去里来么与无从能到让被叫却给向才虽将对于')
+
+def check_file(filepath):
+    issues = []
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            for line_num, line in enumerate(f, 1):
+                # 檢查 docstring 和註解
+                if '#' in line or '\"\"\"' in line or \"'''\" in line:
+                    # 檢查是否含有簡體字（提醒用）
+                    simplified_found = [c for c in line if c in SIMPLIFIED_CHARS]
+                    if len(simplified_found) > 3:  # 容忍少量可能是繁體的字
+                        issues.append(f'{filepath}:{line_num}: 可能含有簡體中文字元')
+    except Exception as e:
+        pass
+    return issues
+
+errors = []
+for arg in sys.argv[1:]:
+    if arg.endswith('.py') and os.path.isfile(arg):
+        errors.extend(check_file(arg))
+
+if errors:
+    print('警告：以下檔案可能含有簡體中文，請確認使用繁體中文：')
+    for e in errors[:10]:  # 只顯示前 10 個
+        print(f'  {e}')
+    # 僅警告，不阻擋 commit
+    # sys.exit(1)
+"
+        language: python
+        types: [python]
+        pass_filenames: true
+
+      - id: check-commit-msg-format
+        name: 檢查 commit message 格式
+        entry: python -c "
+import sys
+import re
+
+# 讀取 commit message
+msg_file = sys.argv[1] if len(sys.argv) > 1 else '.git/COMMIT_EDITMSG'
+try:
+    with open(msg_file, 'r', encoding='utf-8') as f:
+        msg = f.read().strip()
+except:
+    sys.exit(0)
+
+# 跳過合併 commit
+if msg.startswith('Merge'):
+    sys.exit(0)
+
+# 檢查格式: 類型(範圍): 描述
+pattern = r'^(feat|fix|docs|style|refactor|test|chore)(\([a-z]+\))?: .+'
+if not re.match(pattern, msg.split('\n')[0]):
+    print('Commit message 格式不符合規範')
+    print('正確格式: 類型(範圍): 簡短描述')
+    print('類型: feat, fix, docs, style, refactor, test, chore')
+    print('範圍: cli, lib, models, services, docs')
+    print(f'目前: {msg.split(chr(10))[0]}')
+    sys.exit(1)
+"
+        language: python
+        stages: [commit-msg]
+        always_run: true
+        pass_filenames: false
