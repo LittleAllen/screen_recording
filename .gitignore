@@ -4,7 +4,6 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
 develop-eggs/
 dist/
 downloads/
@@ -63,3 +62,11 @@ htmlcov/
 *.srt
 *.ass
 !examples/*.json
+
+# PyInstaller
+build/dist/
+build/work/
+*.spec
+
+# Whisper models (faster-whisper)
+models/
